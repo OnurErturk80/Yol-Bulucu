@@ -1,0 +1,200 @@
+import { toRoutes } from './format.js';
+import { fetchRoutes, autocomplete, FriendlyError } from './google.js';
+import { loadPlaces, savePlace, removePlace } from './places.js';
+import { mapsUrl, pointUrl } from './links.js';
+
+const $ = (id) => document.getElementById(id);
+let apiKey = null;
+
+// Seçilen yerler: { placeId?, address } — kutuya elle yazılırsa sadece address.
+const choice = { from: null, to: null, place: null };
+
+const VEHICLE_ICON = { 'Otobüs': '🚌', 'Tramvay': '🚋', 'Tren': '🚆', 'Metro': '🚇', 'Vapur': '⛴️' };
+const VEHICLE_DATIVE = { 'Otobüs': 'Otobüse', 'Tramvay': 'Tramvaya', 'Tren': 'Trene', 'Metro': 'Metroya', 'Vapur': 'Vapura' };
+
+/** Küçük DOM yardımcısı: metinler her zaman textContent ile yazılır. */
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') node.className = v;
+    else if (k === 'style') Object.assign(node.style, v);
+    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v);
+  }
+  for (const c of children.flat()) if (c != null && c !== false) node.append(c);
+  return node;
+}
+
+function show(screen) {
+  for (const id of ['home', 'result', 'places']) $(id).hidden = id !== screen;
+  window.scrollTo(0, 0);
+}
+
+// ---------- Adres önerileri ----------
+function attachAutocomplete(input, list, key) {
+  let timer = null;
+  let seq = 0;
+  input.addEventListener('input', () => {
+    choice[key] = input.value.trim() ? { address: input.value.trim() } : null;
+    clearTimeout(timer);
+    const value = input.value;
+    timer = setTimeout(async () => {
+      const mine = ++seq;
+      let items = [];
+      try { if (apiKey) items = await autocomplete(value, { key: apiKey }); } catch { items = []; }
+      if (mine !== seq) return; // daha yeni bir arama başladı
+      list.replaceChildren(...items.map((it) => el('li', {
+        class: 'suggestion',
+        onclick: () => {
+          input.value = it.text;
+          choice[key] = { placeId: it.placeId, address: it.secondary ? `${it.text}, ${it.secondary}` : it.text };
+          list.replaceChildren();
+        },
+      }, it.text, it.secondary ? el('small', {}, it.secondary) : null)));
+    }, 300);
+  });
+  input.addEventListener('blur', () => setTimeout(() => list.replaceChildren(), 200));
+}
+
+// ---------- Konum ve saat ----------
+function currentPosition() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error('no geolocation'));
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ latitude: p.coords.latitude, longitude: p.coords.longitude }),
+      reject,
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    );
+  });
+}
+
+function departureTime() {
+  const v = $('when').value; // "HH:MM" ya da boş
+  if (!v) return undefined;
+  const [h, m] = v.split(':').map(Number);
+  const d = new Date();
+  d.setHours(h, m, 0, 0);
+  if (d < new Date(Date.now() - 5 * 60000)) d.setDate(d.getDate() + 1); // geçmiş saat → yarın
+  return d;
+}
+
+// ---------- Arama ----------
+async function search() {
+  const homeMsg = $('home-message');
+  homeMsg.textContent = '';
+  if (!apiKey) { homeMsg.textContent = 'Google anahtarı ayarlanmamış. KURULUM.md dosyasına bak.'; return; }
+  if (!choice.to) { homeMsg.textContent = 'Nereye gideceğini yaz.'; $('to').focus(); return; }
+
+  const go = $('go');
+  go.disabled = true;
+  go.textContent = 'Aranıyor…';
+  try {
+    let origin = choice.from;
+    if (!origin) {
+      try {
+        origin = { latLng: await currentPosition() };
+      } catch {
+        homeMsg.textContent = 'Konumunu alamadım, başlangıç yerini yaz.';
+        $('from').focus();
+        return;
+      }
+    }
+    const link = mapsUrl(choice.from?.address ?? null, choice.to.address);
+    try {
+      const data = await fetchRoutes({ origin, destination: choice.to, departureTime: departureTime() }, { key: apiKey });
+      renderResult(toRoutes(data), link);
+    } catch (e) {
+      renderResult([], link, e instanceof FriendlyError ? e.message : 'Bir sorun oldu, birazdan tekrar dene.');
+    }
+  } finally {
+    go.disabled = false;
+    go.textContent = 'Yol tarifi';
+  }
+}
+
+// ---------- Sonuç ekranı ----------
+function stepItem(step) {
+  if (step.type === 'walk') {
+    return el('li', { class: 'step walk' },
+      el('div', { class: 'main' }, `🚶 ${step.minutes} dk yürü`),
+      el('div', { class: 'sub' }, `→ ${step.to}` + (step.meters ? ` (${step.meters} m)` : '')));
+  }
+  const badgeStyle = step.color ? { background: step.color } : {};
+  return el('li', { class: 'step ride' },
+    el('div', { class: 'main' },
+      el('span', { class: 'badge', style: badgeStyle }, step.line),
+      el('strong', {}, `${VEHICLE_ICON[step.vehicle] ?? '🚍'} ${VEHICLE_DATIVE[step.vehicle] ?? step.vehicle} bin`),
+      step.departText ? ` · Kalkış ${step.departText}` : ''),
+    el('div', { class: 'sub' }, `Bineceğin durak: ${step.fromStop}` + (step.headsign ? ` (${step.headsign} yönü)` : '')),
+    el('div', { class: 'main' }, el('strong', {}, `🔔 ${step.stopCount} durak sonra in`), ` → ${step.toStop}`),
+    step.fromLatLng ? el('a', { href: pointUrl(step.fromLatLng), target: '_blank', rel: 'noopener' }, '🗺 Durağı haritada göster') : null);
+}
+
+function summaryText(route) {
+  return `${route.totalMinutes} dk` + (route.arrivalText ? ` · varış ${route.arrivalText}` : '');
+}
+
+function renderResult(routes, link, errorMessage) {
+  const [best, ...others] = routes;
+  $('maps-link').href = link;
+  $('summary').textContent = best ? summaryText(best) : '';
+  $('message').textContent = errorMessage
+    ?? (best ? '' : 'Bu yolculuk için rota bulunamadı. Google Haritalar\'da deneyebilirsin.');
+  $('best').replaceChildren(...(best ? best.steps.map(stepItem) : []));
+
+  const alts = others.map((r) => {
+    const lines = r.steps.filter((s) => s.type === 'ride').map((s) => s.line).join(' → ') || 'Yürüyerek';
+    const detail = el('ol', { class: 'steps alt-steps', hidden: '' }, r.steps.map(stepItem));
+    return el('div', {},
+      el('button', { class: 'alt-route', onclick: () => { detail.hidden = !detail.hidden; } },
+        el('strong', {}, summaryText(r)), ` · ${lines}`),
+      detail);
+  });
+  $('alternatives').replaceChildren(...(alts.length ? [el('h3', { class: 'alt-title' }, 'Diğer seçenekler'), ...alts] : []));
+  show('result');
+}
+
+// ---------- Kayıtlı yerler ----------
+function renderSaved() {
+  const places = loadPlaces();
+  $('saved-list').replaceChildren(...places.map((p) => el('button', {
+    class: 'saved-place',
+    onclick: () => {
+      $('to').value = p.label;
+      choice.to = { placeId: p.placeId ?? undefined, address: p.address };
+      search();
+    },
+  }, p.label)));
+  $('places-list').replaceChildren(...places.map((p) => el('li', {},
+    el('div', {}, el('strong', {}, p.label), el('small', {}, p.address)),
+    el('button', { class: 'remove', onclick: () => { removePlace(p.id); renderSaved(); } }, 'Sil'))));
+  if (!places.length) $('places-list').replaceChildren(el('li', {}, 'Henüz kayıtlı yer yok.'));
+}
+
+function setup() {
+  attachAutocomplete($('from'), $('from-suggestions'), 'from');
+  attachAutocomplete($('to'), $('to-suggestions'), 'to');
+  attachAutocomplete($('place-address'), $('place-suggestions'), 'place');
+  $('go').addEventListener('click', search);
+  $('back').addEventListener('click', () => show('home'));
+  $('open-places').addEventListener('click', () => show('places'));
+  $('places-back').addEventListener('click', () => { renderSaved(); show('home'); });
+  $('place-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const label = $('place-label').value.trim();
+    const place = choice.place ?? ($('place-address').value.trim() ? { address: $('place-address').value.trim() } : null);
+    if (!label || !place) return;
+    savePlace({ label, address: place.address, placeId: place.placeId ?? null });
+    $('place-form').reset();
+    choice.place = null;
+    renderSaved();
+  });
+  renderSaved();
+}
+
+setup();
+try {
+  ({ GOOGLE_API_KEY: apiKey } = await import('./config.js'));
+} catch {
+  $('home-message').textContent = 'Google anahtarı ayarlanmamış. KURULUM.md dosyasına bak.';
+}
