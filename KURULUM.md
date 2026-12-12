@@ -16,7 +16,7 @@ Uygulama otobüs bilgisini Google'dan alır. Bunun için bir "API anahtarı" ger
    - **Places API (New)**
 5. **API'ler ve Hizmetler → Kimlik Bilgileri (Credentials) → Kimlik bilgisi oluştur → API anahtarı** adımlarını izleyin. `AIza…` ile başlayan bir anahtar çıkacak.
 6. Anahtarın yanındaki kaleme basıp **kısıtlayın**. Bu önemli, çünkü böylece anahtarı başkası kullanamaz:
-   - **Uygulama kısıtlamaları:** *Web siteleri (HTTP yönlendirenler)*. Buraya 2. adımda alacağınız adresi yazın, örneğin `https://KULLANICIADINIZ.github.io/*`
+   - **Uygulama kısıtlamaları:** *Web siteleri (HTTP yönlendirenler)*. Buraya 2. adımda alacağınız adresi yazın, örneğin `https://onurerturk80.github.io/*`
    - **API kısıtlamaları:** *Anahtarı kısıtla* seçeneğini işaretleyin ve sadece **Routes API** ile **Places API (New)** hizmetlerini seçin.
    - Kaydedin.
 
@@ -24,10 +24,11 @@ Uygulama otobüs bilgisini Google'dan alır. Bunun için bir "API anahtarı" ger
 
 Uygulama birkaç dosyadan oluşan bir web sayfası. Ücretsiz olarak GitHub Pages'te yayımlanabilir.
 
-1. **https://github.com** adresinde ücretsiz bir hesap açın.
-2. `antalya-ulasim` adında yeni bir depo (repository) oluşturun ve bu klasördeki dosyaları yükleyin. (Bu adımı sizin yerinize ben de yapabilirim.)
-3. Depoda **Settings → Pages** bölümüne girin. **Branch: main** ve **/ (root)** seçip kaydedin.
-4. Birkaç dakika sonra uygulama şu adreste açılır: `https://KULLANICIADINIZ.github.io/antalya-ulasim/`
+Dosyalar zaten **https://github.com/OnurErturk80/Yol-Bulucu** deposunda duruyor.
+
+1. Depoda **Settings → Pages** bölümüne girin.
+2. **Source: Deploy from a branch** seçeneğini, ardından **Branch: main** ve **/ (root)** seçip **Save** düğmesine basın.
+3. 1–2 dakika sonra uygulama şu adreste açılır: **https://onurerturk80.github.io/Yol-Bulucu/**
 
 ## 3. Oğlunuzun telefonuna kurun (yaklaşık 3 dk)
 
