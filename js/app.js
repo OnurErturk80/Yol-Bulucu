@@ -1,4 +1,5 @@
-import { toRoutes } from './format.js';
+import { toRoutes, alightText } from './format.js';
+import { currentPosition } from './geo.js';
 import { fetchRoutes, autocomplete, FriendlyError } from './google.js';
 import { loadPlaces, savePlace, removePlace } from './places.js';
 import { mapsUrl, pointUrl } from './links.js';
@@ -39,14 +40,21 @@ function attachAutocomplete(input, list, key) {
     choice[key] = input.value.trim() ? { address: input.value.trim() } : null;
     clearTimeout(timer);
     const value = input.value;
+    const mine = ++seq; // her tuşta yeni sıra: eski yanıtlar yok sayılır
     timer = setTimeout(async () => {
-      const mine = ++seq;
       let items = [];
-      try { if (apiKey) items = await autocomplete(value, { key: apiKey }); } catch { items = []; }
+      try {
+        if (apiKey) items = await autocomplete(value, { key: apiKey });
+      } catch (e) {
+        if (e instanceof FriendlyError && e.code === 'key') {
+          $('home-message').textContent = 'Adres önerileri çalışmıyor — ebeveyn Ayarlar\'ı kontrol etmeli.';
+        }
+      }
       if (mine !== seq) return; // daha yeni bir arama başladı
       list.replaceChildren(...items.map((it) => el('li', {
         class: 'suggestion',
         onclick: () => {
+          seq++; // seçimden sonra gelen eski öneriler listeyi tekrar açmasın
           input.value = it.text;
           choice[key] = { placeId: it.placeId, address: it.secondary ? `${it.text}, ${it.secondary}` : it.text };
           list.replaceChildren();
@@ -57,18 +65,7 @@ function attachAutocomplete(input, list, key) {
   input.addEventListener('blur', () => setTimeout(() => list.replaceChildren(), 200));
 }
 
-// ---------- Konum ve saat ----------
-function currentPosition() {
-  return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) return reject(new Error('no geolocation'));
-    navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ latitude: p.coords.latitude, longitude: p.coords.longitude }),
-      reject,
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
-    );
-  });
-}
-
+// ---------- Saat ----------
 function departureTime() {
   const v = $('when').value; // "HH:MM" ya da boş
   if (!v) return undefined;
@@ -80,13 +77,16 @@ function departureTime() {
 }
 
 // ---------- Arama ----------
+let searching = false;
 async function search() {
+  if (searching) return; // çift dokunma
   const homeMsg = $('home-message');
   homeMsg.textContent = '';
   if (!apiKey) { homeMsg.textContent = 'Google anahtarı ayarlanmamış. Yerlerimi düzenle → Ayarlar bölümüne yapıştır.'; return; }
   if (!choice.to) { homeMsg.textContent = 'Nereye gideceğini yaz.'; $('to').focus(); return; }
 
   const go = $('go');
+  searching = true;
   go.disabled = true;
   go.textContent = 'Aranıyor…';
   try {
@@ -108,6 +108,7 @@ async function search() {
       renderResult([], link, e instanceof FriendlyError ? e.message : 'Bir sorun oldu, birazdan tekrar dene.');
     }
   } finally {
+    searching = false;
     go.disabled = false;
     go.textContent = 'Yol tarifi';
   }
@@ -120,14 +121,16 @@ function stepItem(step) {
       el('div', { class: 'main' }, `🚶 ${step.minutes} dk yürü`),
       el('div', { class: 'sub' }, `→ ${step.to}` + (step.meters ? ` (${step.meters} m)` : '')));
   }
-  const badgeStyle = step.color ? { background: step.color } : {};
+  const badgeStyle = {};
+  if (step.color) badgeStyle.background = step.color;
+  if (step.textColor) badgeStyle.color = step.textColor;
   return el('li', { class: 'step ride' },
     el('div', { class: 'main' },
       el('span', { class: 'badge', style: badgeStyle }, step.line),
       el('strong', {}, `${VEHICLE_ICON[step.vehicle] ?? '🚍'} ${VEHICLE_DATIVE[step.vehicle] ?? step.vehicle} bin`),
       step.departText ? ` · Kalkış ${step.departText}` : ''),
-    el('div', { class: 'sub' }, `Bineceğin durak: ${step.fromStop}` + (step.headsign ? ` (${step.headsign} yönü)` : '')),
-    el('div', { class: 'main' }, el('strong', {}, `🔔 ${step.stopCount} durak sonra in`), ` → ${step.toStop}`),
+    step.fromStop ? el('div', { class: 'sub' }, `Bineceğin durak: ${step.fromStop}` + (step.headsign ? ` (${step.headsign} yönü)` : '')) : null,
+    el('div', { class: 'main' }, el('strong', {}, `🔔 ${alightText(step)}`), step.toStop ? ` → ${step.toStop}` : ''),
     step.fromLatLng ? el('a', { href: pointUrl(step.fromLatLng), target: '_blank', rel: 'noopener' }, '🗺 Durağı haritada göster') : null);
 }
 
@@ -193,7 +196,7 @@ function setup() {
   $('api-key-save').addEventListener('click', () => {
     const value = $('api-key').value.trim();
     if (value) localStorage.setItem(KEY_STORAGE, value); else localStorage.removeItem(KEY_STORAGE);
-    apiKey = value || apiKey;
+    apiKey = value || null;
     $('home-message').textContent = '';
     $('api-key-status').textContent = value ? 'Kaydedildi ✓' : 'Silindi.';
   });

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { toRoutes, parseDuration } from '../js/format.js';
+import { toRoutes, parseDuration, alightText } from '../js/format.js';
 
 const fixture = () => JSON.parse(readFileSync(new URL('./fixtures/route-two-buses.json', import.meta.url)));
 
@@ -40,7 +40,7 @@ test('binme adımı hat, durak ve saat bilgisi taşır', () => {
 test('toplam süre ve varış saati', () => {
   const [r] = toRoutes(fixture());
   assert.equal(r.totalMinutes, 30);
-  assert.equal(r.arrivalText, '08:38');
+  assert.equal(r.arrivalText, '08:40');
 });
 
 test('nameShort yoksa hat adına, o da yoksa araç adına düşer', () => {
@@ -68,4 +68,28 @@ test('parseDuration dakikaya yukarı yuvarlar, en az 1', () => {
   assert.equal(parseDuration('30s'), 1);
   assert.equal(parseDuration('301s'), 6);
   assert.equal(parseDuration(undefined), 0);
+});
+
+test('varış saati son yürüyüşü de içerir', () => {
+  const [r] = toRoutes(fixture());
+  // son durağa 08:38 varış + 100 sn yürüyüş → 08:40 (dakika yukarı)
+  assert.equal(r.arrivalText, '08:40');
+});
+
+test('arrivalTime yoksa son durak saatine düşer', () => {
+  const data = fixture();
+  delete data.routes[0].legs[0].steps[4].transitDetails.stopDetails.arrivalTime;
+  assert.equal(toRoutes(data)[0].arrivalText, '08:38');
+});
+
+test('hat yazı rengi taşınır', () => {
+  const [r] = toRoutes(fixture());
+  assert.equal(r.steps[1].textColor, '#000000');
+  assert.equal(r.steps[3].textColor, null);
+});
+
+test('inilecek yer metni durak sayısı yoksa sayı söylemez', () => {
+  assert.equal(alightText({ stopCount: 8 }), '8 durak sonra in');
+  assert.equal(alightText({ stopCount: 0 }), 'Şu durakta in');
+  assert.equal(alightText({}), 'Şu durakta in');
 });

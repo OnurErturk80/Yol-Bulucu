@@ -1,7 +1,7 @@
 // Uygulamanın kendi dosyalarını önbelleğe alır; Google istekleri her zaman ağdan gider.
 const CACHE = 'antalya-ulasim-v1';
 const FILES = ['./', './index.html', './css/style.css', './js/app.js', './js/format.js', './js/google.js',
-  './js/places.js', './js/links.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+  './js/places.js', './js/links.js', './js/geo.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

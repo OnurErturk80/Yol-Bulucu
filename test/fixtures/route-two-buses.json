@@ -1,35 +1,136 @@
 {
-  "routes": [
-    {
-      "duration": "1800s",
-      "localizedValues": { "duration": { "text": "30 dk" } },
-      "legs": [{ "steps": [
-        { "travelMode": "WALK", "staticDuration": "120s", "distanceMeters": 150 },
-        { "travelMode": "WALK", "staticDuration": "130s", "distanceMeters": 160 },
-        { "travelMode": "TRANSIT", "staticDuration": "900s", "distanceMeters": 5000,
-          "startLocation": { "latLng": { "latitude": 36.88, "longitude": 30.70 } },
-          "transitDetails": {
-            "stopDetails": {
-              "departureStop": { "name": "Meltem Durağı", "location": { "latLng": { "latitude": 36.88, "longitude": 30.70 } } },
-              "arrivalStop": { "name": "Kalekapısı" }
-            },
-            "localizedValues": { "departureTime": { "time": { "text": "08:12" } }, "arrivalTime": { "time": { "text": "08:27" } } },
-            "headsign": "Kepez",
-            "transitLine": { "name": "KC06 Kepez-Meltem", "nameShort": "KC06", "color": "#e30613", "vehicle": { "name": { "text": "Otobüs" }, "type": "BUS" } },
-            "stopCount": 8 } },
-        { "travelMode": "WALK", "staticDuration": "60s", "distanceMeters": 50 },
-        { "travelMode": "TRANSIT", "staticDuration": "420s", "distanceMeters": 2000,
-          "transitDetails": {
-            "stopDetails": {
-              "departureStop": { "name": "Kalekapısı", "location": { "latLng": { "latitude": 36.887, "longitude": 30.706 } } },
-              "arrivalStop": { "name": "Cumhuriyet Lisesi" }
-            },
-            "localizedValues": { "departureTime": { "time": { "text": "08:31" } }, "arrivalTime": { "time": { "text": "08:38" } } },
-            "headsign": "Lara",
-            "transitLine": { "name": "08 Lara Hattı", "vehicle": { "name": { "text": "Otobüs" }, "type": "BUS" } },
-            "stopCount": 4 } },
-        { "travelMode": "WALK", "staticDuration": "100s", "distanceMeters": 90 }
-      ] }]
+ "routes": [
+  {
+   "duration": "1800s",
+   "localizedValues": {
+    "duration": {
+     "text": "30 dk"
     }
-  ]
+   },
+   "legs": [
+    {
+     "steps": [
+      {
+       "travelMode": "WALK",
+       "staticDuration": "120s",
+       "distanceMeters": 150
+      },
+      {
+       "travelMode": "WALK",
+       "staticDuration": "130s",
+       "distanceMeters": 160
+      },
+      {
+       "travelMode": "TRANSIT",
+       "staticDuration": "900s",
+       "distanceMeters": 5000,
+       "startLocation": {
+        "latLng": {
+         "latitude": 36.88,
+         "longitude": 30.7
+        }
+       },
+       "transitDetails": {
+        "stopDetails": {
+         "departureStop": {
+          "name": "Meltem Durağı",
+          "location": {
+           "latLng": {
+            "latitude": 36.88,
+            "longitude": 30.7
+           }
+          }
+         },
+         "arrivalStop": {
+          "name": "Kalekapısı"
+         }
+        },
+        "localizedValues": {
+         "departureTime": {
+          "time": {
+           "text": "08:12"
+          }
+         },
+         "arrivalTime": {
+          "time": {
+           "text": "08:27"
+          }
+         }
+        },
+        "headsign": "Kepez",
+        "transitLine": {
+         "name": "KC06 Kepez-Meltem",
+         "nameShort": "KC06",
+         "color": "#e30613",
+         "vehicle": {
+          "name": {
+           "text": "Otobüs"
+          },
+          "type": "BUS"
+         },
+         "textColor": "#000000"
+        },
+        "stopCount": 8
+       }
+      },
+      {
+       "travelMode": "WALK",
+       "staticDuration": "60s",
+       "distanceMeters": 50
+      },
+      {
+       "travelMode": "TRANSIT",
+       "staticDuration": "420s",
+       "distanceMeters": 2000,
+       "transitDetails": {
+        "stopDetails": {
+         "departureStop": {
+          "name": "Kalekapısı",
+          "location": {
+           "latLng": {
+            "latitude": 36.887,
+            "longitude": 30.706
+           }
+          }
+         },
+         "arrivalStop": {
+          "name": "Cumhuriyet Lisesi"
+         },
+         "arrivalTime": "2026-12-14T05:38:00Z"
+        },
+        "localizedValues": {
+         "departureTime": {
+          "time": {
+           "text": "08:31"
+          }
+         },
+         "arrivalTime": {
+          "time": {
+           "text": "08:38"
+          }
+         }
+        },
+        "headsign": "Lara",
+        "transitLine": {
+         "name": "08 Lara Hattı",
+         "vehicle": {
+          "name": {
+           "text": "Otobüs"
+          },
+          "type": "BUS"
+         }
+        },
+        "stopCount": 4
+       }
+      },
+      {
+       "travelMode": "WALK",
+       "staticDuration": "100s",
+       "distanceMeters": 90
+      }
+     ]
+    }
+   ]
+  }
+ ]
 }

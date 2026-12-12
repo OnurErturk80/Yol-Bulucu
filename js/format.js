@@ -31,6 +31,7 @@ function toRide(step) {
     line: line.nameShort || line.name || vehicleName,
     vehicle: vehicleName,
     color: line.color ?? null,
+    textColor: line.textColor ?? null,
     headsign: td.headsign ?? '',
     fromStop: stops.departureStop?.name ?? '',
     toStop: stops.arrivalStop?.name ?? '',
@@ -64,15 +65,34 @@ function toSteps(rawSteps) {
   return steps;
 }
 
+const CLOCK = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
+
+/** Kapıya varış: son araçtan iniş + sondaki yürüyüş (dakika yukarı yuvarlanır). */
+function arrivalAtDoor(rawSteps) {
+  const lastRide = rawSteps.findLastIndex((s) => s.travelMode === 'TRANSIT' && s.transitDetails);
+  if (lastRide < 0) return null;
+  const td = rawSteps[lastRide].transitDetails;
+  const at = Date.parse(td.stopDetails?.arrivalTime ?? '');
+  if (Number.isNaN(at)) return td.localizedValues?.arrivalTime?.time?.text || null;
+  const walkSecs = rawSteps.slice(lastRide + 1).reduce((sum, s) => sum + seconds(s.staticDuration), 0);
+  const ms = Math.ceil((at + walkSecs * 1000) / 60000) * 60000;
+  return CLOCK.format(new Date(ms));
+}
+
+/** Binme kartında "nerede in" satırı. */
+export function alightText(step) {
+  return step.stopCount > 0 ? `${step.stopCount} durak sonra in` : 'Şu durakta in';
+}
+
 /** Ham yanıt -> en fazla 3 sade rota. */
 export function toRoutes(apiResponse) {
   const routes = apiResponse?.routes ?? [];
   return routes.slice(0, MAX_ROUTES).map((route) => {
-    const steps = toSteps((route.legs ?? []).flatMap((leg) => leg.steps ?? []));
-    const rides = steps.filter((s) => s.type === 'ride');
+    const rawSteps = (route.legs ?? []).flatMap((leg) => leg.steps ?? []);
+    const steps = toSteps(rawSteps);
     return {
       totalMinutes: parseDuration(route.duration),
-      arrivalText: rides.at(-1)?.arriveText || null,
+      arrivalText: arrivalAtDoor(rawSteps),
       steps,
     };
   });

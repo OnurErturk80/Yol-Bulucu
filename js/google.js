@@ -11,17 +11,37 @@ export const FIELD_MASK = [
 ].join(',');
 
 export class FriendlyError extends Error {
-  constructor(message, cause) {
+  /** code: 'network' | 'key' | 'other' */
+  constructor(message, code = 'other', cause) {
     super(message);
     this.name = 'FriendlyError';
+    this.code = code;
     this.cause = cause;
+  }
+}
+
+const KEY_MESSAGE = 'Google anahtarı çalışmıyor. Ayarları kontrol et.';
+
+// Adres serbest yazıldıysa başka şehirdeki aynı adlı yere gitmesin.
+function inAntalya(address) {
+  return /antalya/i.test(address.toLocaleLowerCase('tr')) ? address : `${address}, Antalya`;
+}
+
+async function isKeyError(res) {
+  if (res.status === 403) return true;
+  if (res.status !== 400) return false;
+  try {
+    const err = (await res.json())?.error ?? {};
+    return (err.details ?? []).some((d) => d.reason === 'API_KEY_INVALID') || /api key/i.test(err.message ?? '');
+  } catch {
+    return false;
   }
 }
 
 function toWaypoint(endpoint) {
   if (endpoint.latLng) return { location: { latLng: endpoint.latLng } };
   if (endpoint.placeId) return { placeId: endpoint.placeId };
-  return { address: endpoint.address };
+  return { address: inAntalya(endpoint.address) };
 }
 
 async function post(url, body, headers, fetchFn) {
@@ -33,10 +53,12 @@ async function post(url, body, headers, fetchFn) {
       body: JSON.stringify(body),
     });
   } catch (e) {
-    throw new FriendlyError('İnternet bağlantısı yok gibi görünüyor.', e);
+    throw new FriendlyError('İnternet bağlantısı yok gibi görünüyor.', 'network', e);
   }
-  if (res.status === 403) throw new FriendlyError('Google anahtarı çalışmıyor. Ayarları kontrol et.');
-  if (!res.ok) throw new FriendlyError('Rota alınamadı, birazdan tekrar dene.');
+  if (!res.ok) {
+    if (await isKeyError(res)) throw new FriendlyError(KEY_MESSAGE, 'key');
+    throw new FriendlyError('Rota alınamadı, birazdan tekrar dene.');
+  }
   return res.json();
 }
 

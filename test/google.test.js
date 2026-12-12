@@ -29,7 +29,7 @@ test('rota isteği toplu taşıma, alternatifler ve Türkçe ister', async () =>
   assert.equal(body.computeAlternativeRoutes, true);
   assert.equal(body.languageCode, 'tr');
   assert.equal(body.regionCode, 'TR');
-  assert.deepEqual(body.origin, { address: 'Lara' });
+  assert.deepEqual(body.origin, { address: 'Lara, Antalya' });
   assert.deepEqual(body.destination, { placeId: 'P1' });
   assert.equal('departureTime' in body, false);
 });
@@ -86,4 +86,25 @@ test('adres önerileri Antalya çevresine yönelir ve sadeleşir', async () => {
   assert.deepEqual(body.locationBias, { circle: { center: { latitude: 36.8969, longitude: 30.7133 }, radius: 40000 } });
   assert.deepEqual(body.includedRegionCodes, ['tr']);
   assert.equal(body.languageCode, 'tr');
+});
+
+test('serbest adres Antalya ile sınırlanır, zaten yazılıysa eklenmez', async () => {
+  const f = fakeFetch({ ok: true, status: 200, body: {} });
+  await fetchRoutes({ origin: { address: 'Cumhuriyet Lisesi' }, destination: { address: 'Kaleiçi, ANTALYA' } }, { key: 'K', fetch: f });
+  assert.deepEqual(f.calls[0].body.origin, { address: 'Cumhuriyet Lisesi, Antalya' });
+  assert.deepEqual(f.calls[0].body.destination, { address: 'Kaleiçi, ANTALYA' });
+});
+
+test('geçersiz anahtar (400 API_KEY_INVALID) anahtar mesajı verir', async () => {
+  const f = fakeFetch({ ok: false, status: 400, body: { error: { status: 'INVALID_ARGUMENT', message: 'API key not valid. Please pass a valid API key.',
+    details: [{ reason: 'API_KEY_INVALID' }] } } });
+  await assert.rejects(
+    fetchRoutes({ origin: { address: 'a' }, destination: { address: 'b' } }, { key: 'K', fetch: f }),
+    { message: 'Google anahtarı çalışmıyor. Ayarları kontrol et.' },
+  );
+});
+
+test('anahtar hatası kodla ayırt edilebilir', async () => {
+  const f = fakeFetch({ ok: false, status: 403, body: {} });
+  await assert.rejects(autocomplete('Kaleiçi', { key: 'K', fetch: f }), (e) => e.code === 'key');
 });

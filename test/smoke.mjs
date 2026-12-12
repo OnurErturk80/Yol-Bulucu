@@ -15,7 +15,7 @@ await new Promise((r) => setTimeout(r, 800));
 const browser = await chromium.launch();
 let failed = false;
 
-async function newPage({ geo = true, routes = fixture, config = true } = {}) {
+async function newPage({ geo = true, routes = fixture, config = true, placesStatus = 200, routesStatus = 200 } = {}) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     locale: 'tr-TR',
@@ -29,11 +29,11 @@ async function newPage({ geo = true, routes = fixture, config = true } = {}) {
     ? r.fulfill({ contentType: 'text/javascript', body: "export const GOOGLE_API_KEY = 'TEST';" })
     : r.fulfill({ status: 404, body: '' }));
   page.keys = [];
-  await page.route('https://places.googleapis.com/**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ suggestions: [
+  await page.route('https://places.googleapis.com/**', (r) => r.fulfill({ status: placesStatus, contentType: 'application/json', body: JSON.stringify({ suggestions: [
     { placePrediction: { placeId: 'OKUL', text: { text: 'Cumhuriyet Lisesi' }, structuredFormat: { mainText: { text: 'Cumhuriyet Lisesi' }, secondaryText: { text: 'Muratpaşa/Antalya' } } } },
   ] }) }));
   page.requests = [];
-  await page.route('https://routes.googleapis.com/**', (r) => { page.requests.push(JSON.parse(r.request().postData())); page.keys.push(r.request().headers()['x-goog-api-key']); r.fulfill({ contentType: 'application/json', body: routes }); });
+  await page.route('https://routes.googleapis.com/**', (r) => { page.requests.push(JSON.parse(r.request().postData())); page.keys.push(r.request().headers()['x-goog-api-key']); r.fulfill({ status: routesStatus, contentType: 'application/json', body: routes }); });
   await page.goto(`http://127.0.0.1:${PORT}/index.html`);
   return { page, errors, context };
 }
@@ -81,6 +81,22 @@ await check('rota yoksa anlaşılır mesaj ve Haritalar bağlantısı', async ()
   await page.waitForSelector('#result:not([hidden])');
   assert.match(await page.locator('#message').innerText(), /rota bulunamadı/i);
   assert.ok(await page.locator('#maps-link').isVisible());
+});
+
+await check('geçersiz anahtar sonuç ekranında anahtar mesajı ve Haritalar bağlantısı gösterir', async () => {
+  const { page } = await newPage({ routesStatus: 400, routes: JSON.stringify({ error: { message: 'API key not valid.', details: [{ reason: 'API_KEY_INVALID' }] } }) });
+  await page.fill('#to', 'Kaleiçi');
+  await page.click('#go');
+  await page.waitForSelector('#result:not([hidden])');
+  assert.match(await page.locator('#message').innerText(), /anahtarı çalışmıyor/);
+  assert.ok(await page.locator('#maps-link').isVisible());
+});
+
+await check('adres önerileri anahtar yüzünden çalışmazsa ipucu çıkar', async () => {
+  const { page } = await newPage({ placesStatus: 403 });
+  await page.fill('#to', 'Kaleiçi');
+  await page.waitForSelector('#home-message:not(:empty)');
+  assert.match(await page.locator('#home-message').innerText(), /Adres önerileri çalışmıyor/);
 });
 
 await check('konum izni yoksa başlangıç yazması istenir', async () => {
