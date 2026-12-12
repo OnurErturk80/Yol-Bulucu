@@ -1,0 +1,79 @@
+// Google Routes API yanıtını çocuğun okuyacağı sade adımlara çevirir.
+
+const VEHICLE_TR = {
+  BUS: 'Otobüs', INTERCITY_BUS: 'Otobüs', TROLLEYBUS: 'Otobüs',
+  TRAM: 'Tramvay', LIGHT_RAIL: 'Tramvay',
+  RAIL: 'Tren', HEAVY_RAIL: 'Tren', COMMUTER_TRAIN: 'Tren', HIGH_SPEED_TRAIN: 'Tren',
+  SUBWAY: 'Metro', METRO_RAIL: 'Metro', FERRY: 'Vapur',
+};
+
+export const MAX_ROUTES = 3;
+
+/** "300s" -> dakika (yukarı yuvarlanır, en az 1). Süre yoksa 0. */
+export function parseDuration(value) {
+  const seconds = parseFloat(value);
+  if (!Number.isFinite(seconds) || seconds <= 0) return 0;
+  return Math.max(1, Math.ceil(seconds / 60));
+}
+
+function seconds(value) {
+  const s = parseFloat(value);
+  return Number.isFinite(s) ? s : 0;
+}
+
+function toRide(step) {
+  const td = step.transitDetails ?? {};
+  const line = td.transitLine ?? {};
+  const vehicleName = VEHICLE_TR[line.vehicle?.type] ?? line.vehicle?.name?.text ?? 'Araç';
+  const stops = td.stopDetails ?? {};
+  return {
+    type: 'ride',
+    line: line.nameShort || line.name || vehicleName,
+    vehicle: vehicleName,
+    color: line.color ?? null,
+    headsign: td.headsign ?? '',
+    fromStop: stops.departureStop?.name ?? '',
+    toStop: stops.arrivalStop?.name ?? '',
+    departText: td.localizedValues?.departureTime?.time?.text ?? '',
+    arriveText: td.localizedValues?.arrivalTime?.time?.text ?? '',
+    stopCount: td.stopCount ?? 0,
+    fromLatLng: stops.departureStop?.location?.latLng ?? step.startLocation?.latLng ?? null,
+  };
+}
+
+function toSteps(rawSteps) {
+  const steps = [];
+  let walk = null; // biriken yürüme: { secs, meters }
+  const flushWalk = (to) => {
+    if (!walk) return;
+    steps.push({ type: 'walk', minutes: Math.max(1, Math.ceil(walk.secs / 60)), meters: walk.meters, to });
+    walk = null;
+  };
+  for (const s of rawSteps) {
+    if (s.travelMode === 'TRANSIT' && s.transitDetails) {
+      const ride = toRide(s);
+      flushWalk(ride.fromStop || 'Durak');
+      steps.push(ride);
+    } else {
+      walk ??= { secs: 0, meters: 0 };
+      walk.secs += seconds(s.staticDuration);
+      walk.meters += s.distanceMeters ?? 0;
+    }
+  }
+  flushWalk('Varış noktası');
+  return steps;
+}
+
+/** Ham yanıt -> en fazla 3 sade rota. */
+export function toRoutes(apiResponse) {
+  const routes = apiResponse?.routes ?? [];
+  return routes.slice(0, MAX_ROUTES).map((route) => {
+    const steps = toSteps((route.legs ?? []).flatMap((leg) => leg.steps ?? []));
+    const rides = steps.filter((s) => s.type === 'ride');
+    return {
+      totalMinutes: parseDuration(route.duration),
+      arrivalText: rides.at(-1)?.arriveText || null,
+      steps,
+    };
+  });
+}
