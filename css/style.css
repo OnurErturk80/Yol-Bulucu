@@ -60,3 +60,7 @@ button { font: inherit; cursor: pointer; }
 .places-list small { display: block; color: var(--muted); }
 .remove { background: none; border: 0; color: var(--warn); font-weight: 600; min-height: 48px; padding: 0 .4rem; }
 #saved { padding: 0; }
+#settings { margin-top: 2rem; background: #fff; border-radius: 12px; padding: .8rem 1rem; }
+#settings summary { font-weight: 600; min-height: 32px; cursor: pointer; }
+#settings .field { margin-top: .8rem; }
+.hint { color: var(--green); font-weight: 600; }

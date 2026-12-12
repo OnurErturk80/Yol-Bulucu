@@ -6,6 +6,11 @@
   <meta name="theme-color" content="#0b6e4f">
   <title>Antalya Ulaşım</title>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Ulaşım">
 </head>
 <body>
   <!-- ANA EKRAN -->
@@ -70,6 +75,15 @@
       </label>
       <button id="place-save" class="primary" type="submit">Kaydet</button>
     </form>
+    <details id="settings">
+      <summary>Ayarlar (ebeveyn için)</summary>
+      <label class="field">
+        <span>Google API anahtarı</span>
+        <input id="api-key" type="text" autocomplete="off" spellcheck="false" placeholder="AIza…">
+      </label>
+      <button id="api-key-save" class="primary" type="button">Anahtarı kaydet</button>
+      <p id="api-key-status" class="hint"></p>
+    </details>
   </section>
 
   <script type="module" src="js/app.js"></script>

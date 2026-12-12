@@ -15,7 +15,7 @@ await new Promise((r) => setTimeout(r, 800));
 const browser = await chromium.launch();
 let failed = false;
 
-async function newPage({ geo = true, routes = fixture } = {}) {
+async function newPage({ geo = true, routes = fixture, config = true } = {}) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     locale: 'tr-TR',
@@ -25,12 +25,15 @@ async function newPage({ geo = true, routes = fixture } = {}) {
   page.setDefaultTimeout(5000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.route('**/js/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const GOOGLE_API_KEY = 'TEST';" }));
+  await page.route('**/js/config.js', (r) => config
+    ? r.fulfill({ contentType: 'text/javascript', body: "export const GOOGLE_API_KEY = 'TEST';" })
+    : r.fulfill({ status: 404, body: '' }));
+  page.keys = [];
   await page.route('https://places.googleapis.com/**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ suggestions: [
     { placePrediction: { placeId: 'OKUL', text: { text: 'Cumhuriyet Lisesi' }, structuredFormat: { mainText: { text: 'Cumhuriyet Lisesi' }, secondaryText: { text: 'Muratpaşa/Antalya' } } } },
   ] }) }));
   page.requests = [];
-  await page.route('https://routes.googleapis.com/**', (r) => { page.requests.push(JSON.parse(r.request().postData())); r.fulfill({ contentType: 'application/json', body: routes }); });
+  await page.route('https://routes.googleapis.com/**', (r) => { page.requests.push(JSON.parse(r.request().postData())); page.keys.push(r.request().headers()['x-goog-api-key']); r.fulfill({ contentType: 'application/json', body: routes }); });
   await page.goto(`http://127.0.0.1:${PORT}/index.html`);
   return { page, errors, context };
 }
@@ -87,6 +90,34 @@ await check('konum izni yoksa başlangıç yazması istenir', async () => {
   await page.waitForSelector('#home-message:not(:empty)');
   assert.match(await page.locator('#home-message').innerText(), /Konumunu alamadım/);
   assert.equal(page.requests.length, 0);
+});
+
+await check('anahtar uygulama içinden girilir ve hatırlanır', async () => {
+  const { page } = await newPage({ config: false });
+  assert.match(await page.locator('#home-message').innerText(), /anahtar/i);
+  await page.click('#open-places');
+  await page.click('#settings summary');
+  await page.fill('#api-key', 'ELLE-GIRILEN');
+  await page.click('#api-key-save');
+  await page.reload();
+  assert.equal(await page.locator('#home-message').innerText(), '');
+  await page.fill('#to', 'Kaleiçi');
+  await page.click('#go');
+  await page.waitForSelector('#result:not([hidden]) .step');
+  assert.equal(page.keys[0], 'ELLE-GIRILEN');
+});
+
+await check('uygulama telefona kurulabilir (manifest + service worker)', async () => {
+  const { page } = await newPage();
+  const manifest = await page.evaluate(async () => {
+    const href = document.querySelector('link[rel=manifest]')?.href;
+    return href ? (await fetch(href)).json() : null;
+  });
+  assert.equal(manifest?.name, 'Antalya Ulaşım');
+  assert.equal(manifest?.display, 'standalone');
+  assert.ok(manifest.icons.some((i) => i.sizes === '512x512'));
+  const sw = await page.evaluate(() => navigator.serviceWorker.ready.then((r) => !!r.active));
+  assert.ok(sw);
 });
 
 await browser.close();

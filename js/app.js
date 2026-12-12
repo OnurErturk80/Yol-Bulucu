@@ -5,6 +5,7 @@ import { mapsUrl, pointUrl } from './links.js';
 
 const $ = (id) => document.getElementById(id);
 let apiKey = null;
+const KEY_STORAGE = 'antalya-ulasim.key';
 
 // Seçilen yerler: { placeId?, address } — kutuya elle yazılırsa sadece address.
 const choice = { from: null, to: null, place: null };
@@ -82,7 +83,7 @@ function departureTime() {
 async function search() {
   const homeMsg = $('home-message');
   homeMsg.textContent = '';
-  if (!apiKey) { homeMsg.textContent = 'Google anahtarı ayarlanmamış. KURULUM.md dosyasına bak.'; return; }
+  if (!apiKey) { homeMsg.textContent = 'Google anahtarı ayarlanmamış. Yerlerimi düzenle → Ayarlar bölümüne yapıştır.'; return; }
   if (!choice.to) { homeMsg.textContent = 'Nereye gideceğini yaz.'; $('to').focus(); return; }
 
   const go = $('go');
@@ -189,12 +190,23 @@ function setup() {
     choice.place = null;
     renderSaved();
   });
+  $('api-key-save').addEventListener('click', () => {
+    const value = $('api-key').value.trim();
+    if (value) localStorage.setItem(KEY_STORAGE, value); else localStorage.removeItem(KEY_STORAGE);
+    apiKey = value || apiKey;
+    $('home-message').textContent = '';
+    $('api-key-status').textContent = value ? 'Kaydedildi ✓' : 'Silindi.';
+  });
   renderSaved();
 }
 
 setup();
-try {
-  ({ GOOGLE_API_KEY: apiKey } = await import('./config.js'));
-} catch {
-  $('home-message').textContent = 'Google anahtarı ayarlanmamış. KURULUM.md dosyasına bak.';
+// Anahtar: önce uygulamada girilen, yoksa js/config.js.
+apiKey = localStorage.getItem(KEY_STORAGE);
+if (!apiKey) {
+  try { ({ GOOGLE_API_KEY: apiKey } = await import('./config.js')); } catch { apiKey = null; }
 }
+$('api-key').value = localStorage.getItem(KEY_STORAGE) ?? '';
+if (!apiKey) $('home-message').textContent = 'Google anahtarı ayarlanmamış. Yerlerimi düzenle → Ayarlar bölümüne yapıştır.';
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
