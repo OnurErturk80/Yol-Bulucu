@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b6e4f">
+  <title>Antalya Ulaşım</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Ulaşım">
+</head>
+<body>
+  <!-- ANA EKRAN -->
+  <main id="home">
+    <h1>Nereye gidiyorsun?</h1>
+
+    <label class="field">
+      <span>Nereden</span>
+      <div class="combo">
+        <input id="from" type="text" autocomplete="off" placeholder="📍 Bulunduğum yer">
+        <ul class="suggestions" id="from-suggestions"></ul>
+      </div>
+    </label>
+
+    <label class="field">
+      <span>Nereye</span>
+      <div class="combo">
+        <input id="to" type="text" autocomplete="off" placeholder="Okul, adres, yer adı…">
+        <ul class="suggestions" id="to-suggestions"></ul>
+      </div>
+    </label>
+
+    <label class="field field-time">
+      <span>Ne zaman çıkacaksın?</span>
+      <input id="when" type="time" aria-describedby="when-hint">
+      <small id="when-hint">Boş bırakırsan: şimdi</small>
+    </label>
+
+    <p id="home-message" class="message" role="alert"></p>
+    <button id="go" class="primary">Yol tarifi</button>
+
+    <section id="saved" aria-label="Kayıtlı yerler">
+      <div id="saved-list" class="saved-list"></div>
+      <button id="open-places" class="link-button">⚙ Yerlerimi düzenle</button>
+    </section>
+  </main>
+
+  <!-- SONUÇ EKRANI -->
+  <section id="result" hidden>
+    <button id="back" class="link-button back">← Geri</button>
+    <h2 id="summary"></h2>
+    <p id="message" class="message" role="alert"></p>
+    <ol id="best" class="steps"></ol>
+    <div id="alternatives"></div>
+    <a id="maps-link" class="secondary" target="_blank" rel="noopener">Google Haritalar'da aç</a>
+  </section>
+
+  <!-- YERLERİM -->
+  <section id="places" hidden>
+    <button id="places-back" class="link-button back">← Geri</button>
+    <h2>Yerlerim</h2>
+    <ul id="places-list" class="places-list"></ul>
+    <form id="place-form">
+      <h3>Yeni yer ekle</h3>
+      <label class="field"><span>Adı</span><input id="place-label" type="text" placeholder="Ev, Okul, Dershane…" required></label>
+      <label class="field">
+        <span>Adresi</span>
+        <div class="combo">
+          <input id="place-address" type="text" autocomplete="off" placeholder="Adres veya yer adı" required>
+          <ul class="suggestions" id="place-suggestions"></ul>
+        </div>
+      </label>
+      <button id="place-save" class="primary" type="submit">Kaydet</button>
+    </form>
+    <details id="settings">
+      <summary>Ayarlar (ebeveyn için)</summary>
+      <label class="field">
+        <span>Google API anahtarı</span>
+        <input id="api-key" type="text" autocomplete="off" spellcheck="false" placeholder="AIza…">
+      </label>
+      <button id="api-key-save" class="primary" type="button">Anahtarı kaydet</button>
+      <p id="api-key-status" class="hint"></p>
+    </details>
+  </section>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
