@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { toRoutes, parseDuration, alightText } from '../js/format.js';
+import { toRoutes, parseDuration, alightText, mergeRoutes } from '../js/format.js';
 
 const fixture = () => JSON.parse(readFileSync(new URL('./fixtures/route-two-buses.json', import.meta.url)));
 
@@ -92,4 +92,31 @@ test('inilecek yer metni durak sayısı yoksa sayı söylemez', () => {
   assert.equal(alightText({ stopCount: 8 }), '8 durak sonra in');
   assert.equal(alightText({ stopCount: 0 }), 'Şu durakta in');
   assert.equal(alightText({}), 'Şu durakta in');
+});
+
+const ride = (line, vehicle) => ({ type: 'ride', line, vehicle });
+const route = (min, ...rides) => ({ totalMinutes: min, arrivalText: null, steps: rides });
+
+test('normal sonuçlarda tramvay yoksa tramvaylı rota alternatif olarak eklenir', () => {
+  const normal = [route(30, ride('KC06', 'Otobüs')), route(35, ride('08', 'Otobüs'))];
+  const rail = [route(40, ride('T1', 'Tramvay'))];
+  const out = mergeRoutes(normal, rail);
+  assert.deepEqual(out.map((r) => r.totalMinutes), [30, 35, 40]);
+});
+
+test('normal sonuçlarda zaten tramvay varsa ekleme yapılmaz', () => {
+  const normal = [route(30, ride('KC06', 'Otobüs')), route(32, ride('T1', 'Tramvay'))];
+  const rail = [route(40, ride('T1', 'Tramvay'))];
+  assert.equal(mergeRoutes(normal, rail).length, 2);
+});
+
+test('raylı yanıtta tramvay yoksa (sadece otobüs) eklenmez', () => {
+  const normal = [route(30, ride('KC06', 'Otobüs'))];
+  assert.equal(mergeRoutes(normal, [route(31, ride('KC06', 'Otobüs'))]).length, 1);
+  assert.equal(mergeRoutes(normal, []).length, 1);
+});
+
+test('normal rota yoksa tramvaylı rota en iyi rota olur', () => {
+  const out = mergeRoutes([], [route(40, ride('T1', 'Tramvay'))]);
+  assert.equal(out[0].steps[0].line, 'T1');
 });

@@ -62,7 +62,7 @@ async function post(url, body, headers, fetchFn) {
   return res.json();
 }
 
-export async function fetchRoutes({ origin, destination, departureTime }, { key, fetch: fetchFn = globalThis.fetch }) {
+export async function fetchRoutes({ origin, destination, departureTime, preferRail = false }, { key, fetch: fetchFn = globalThis.fetch }) {
   const body = {
     origin: toWaypoint(origin),
     destination: toWaypoint(destination),
@@ -72,6 +72,7 @@ export async function fetchRoutes({ origin, destination, departureTime }, { key,
     regionCode: 'TR',
   };
   if (departureTime) body.departureTime = departureTime.toISOString();
+  if (preferRail) body.transitPreferences = { allowedTravelModes: ['RAIL'] };
   return post(ROUTES_URL, body, { 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': FIELD_MASK }, fetchFn);
 }
 

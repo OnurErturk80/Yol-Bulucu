@@ -167,6 +167,24 @@ await check('yazınca kayıtlı yerler süzülür', async () => {
   assert.equal(await page.locator('#to-suggestions .suggestion >> text=Okul').count(), 0);
 });
 
+await check('tramvaylı rota diğer seçeneklerde görünür', async () => {
+  const railFixture = JSON.parse(fixture);
+  const td = railFixture.routes[0].legs[0].steps[2].transitDetails;
+  td.transitLine = { name: 'Fatih - Meydan', nameShort: 'T1', vehicle: { type: 'LIGHT_RAIL', name: { text: 'Tramvay' } } };
+  railFixture.routes[0].legs[0].steps.splice(3, 2);
+  const { page } = await newPage();
+  await page.unroute('https://routes.googleapis.com/**');
+  await page.route('https://routes.googleapis.com/**', (r) => {
+    const body = JSON.parse(r.request().postData());
+    r.fulfill({ contentType: 'application/json', body: body.transitPreferences ? JSON.stringify(railFixture) : fixture });
+  });
+  await page.fill('#to', 'Kaleiçi');
+  await page.click('#go');
+  await page.waitForSelector('#result:not([hidden]) .step');
+  const alts = await page.locator('.alt-route').allInnerTexts();
+  assert.ok(alts.some((t) => t.includes('🚋') && t.includes('T1')), alts.join(' | '));
+});
+
 await check('Nereye dolu olsa da dokununca tüm kayıtlı yerler çıkar', async () => {
   const { page } = await newPage();
   await addPlace(page, 'Okul', 'Cumhuriyet', 'Cumhuriyet Lisesi');

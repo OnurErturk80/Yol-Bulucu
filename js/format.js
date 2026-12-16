@@ -97,3 +97,13 @@ export function toRoutes(apiResponse) {
     };
   });
 }
+
+const RAIL_VEHICLES = new Set(['Tramvay', 'Tren', 'Metro']);
+const hasRail = (route) => route.steps.some((s) => s.type === 'ride' && RAIL_VEHICLES.has(s.vehicle));
+
+/** Normal sonuçlarda raylı sistem yoksa, raylı aramadan gelen ilk tramvaylı/trenli rotayı sona ekler. */
+export function mergeRoutes(normal, rail) {
+  if (normal.some(hasRail)) return normal;
+  const extra = rail.find(hasRail);
+  return extra ? [...normal, extra] : normal;
+}

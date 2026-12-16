@@ -108,3 +108,12 @@ test('anahtar hatası kodla ayırt edilebilir', async () => {
   const f = fakeFetch({ ok: false, status: 403, body: {} });
   await assert.rejects(autocomplete('Kaleiçi', { key: 'K', fetch: f }), (e) => e.code === 'key');
 });
+
+test('raylı sistem tercihi isteğe eklenir', async () => {
+  const f = fakeFetch({ ok: true, status: 200, body: {} });
+  await fetchRoutes({ origin: { address: 'a' }, destination: { address: 'b' }, preferRail: true }, { key: 'K', fetch: f });
+  assert.deepEqual(f.calls[0].body.transitPreferences, { allowedTravelModes: ['RAIL'] });
+  const g = fakeFetch({ ok: true, status: 200, body: {} });
+  await fetchRoutes({ origin: { address: 'a' }, destination: { address: 'b' } }, { key: 'K', fetch: g });
+  assert.equal('transitPreferences' in g.calls[0].body, false);
+});

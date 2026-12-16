@@ -1,4 +1,4 @@
-import { toRoutes, alightText } from './format.js';
+import { toRoutes, alightText, mergeRoutes } from './format.js';
 import { currentPosition } from './geo.js';
 import { fetchRoutes, autocomplete, FriendlyError } from './google.js';
 import { loadPlaces, savePlace, removePlace } from './places.js';
@@ -127,8 +127,15 @@ async function search() {
     }
     const link = mapsUrl(choice.from?.address ?? null, choice.to.address);
     try {
-      const data = await fetchRoutes({ origin, destination: choice.to, departureTime: departureTime() }, { key: apiKey });
-      renderResult(toRoutes(data), link);
+      const request = { origin, destination: choice.to, departureTime: departureTime() };
+      // İki soru birden: en iyi rota + raylı sistemle (tramvay/tren) giden rota.
+      const [normal, rail] = await Promise.allSettled([
+        fetchRoutes(request, { key: apiKey }),
+        fetchRoutes({ ...request, preferRail: true }, { key: apiKey }),
+      ]);
+      if (normal.status === 'rejected') throw normal.reason;
+      const railRoutes = rail.status === 'fulfilled' ? toRoutes(rail.value) : [];
+      renderResult(mergeRoutes(toRoutes(normal.value), railRoutes), link);
     } catch (e) {
       renderResult([], link, e instanceof FriendlyError ? e.message : 'Bir sorun oldu, birazdan tekrar dene.');
     }
@@ -172,7 +179,8 @@ function renderResult(routes, link, errorMessage) {
   $('best').replaceChildren(...(best ? best.steps.map(stepItem) : []));
 
   const alts = others.map((r) => {
-    const lines = r.steps.filter((s) => s.type === 'ride').map((s) => s.line).join(' → ') || 'Yürüyerek';
+    const lines = r.steps.filter((s) => s.type === 'ride')
+      .map((s) => `${VEHICLE_ICON[s.vehicle] ?? '🚍'} ${s.line}`).join(' → ') || '🚶 Yürüyerek';
     const detail = el('ol', { class: 'steps alt-steps', hidden: '' }, r.steps.map(stepItem));
     return el('div', {},
       el('button', { class: 'alt-route', onclick: () => { detail.hidden = !detail.hidden; } },
