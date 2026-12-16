@@ -51,8 +51,8 @@ function attachAutocomplete(input, list, key, { saved = false } = {}) {
     list.replaceChildren();
   };
 
-  const render = (googleItems = []) => {
-    const mine = saved ? savedMatches(input.value) : [];
+  const render = (googleItems = [], query = input.value) => {
+    const mine = saved ? savedMatches(query) : [];
     list.replaceChildren(
       ...mine.map((p) => el('li', {
         class: 'suggestion saved',
@@ -65,7 +65,8 @@ function attachAutocomplete(input, list, key, { saved = false } = {}) {
     );
   };
 
-  if (saved) input.addEventListener('focus', () => render());
+  // Dokununca: içinde ne yazarsa yazsın bütün kayıtlı yerler; yazı da seçilsin ki yazınca değişsin.
+  if (saved) input.addEventListener('focus', () => { render([], ''); input.select(); });
 
   input.addEventListener('input', () => {
     choice[key] = input.value.trim() ? { address: input.value.trim() } : null;

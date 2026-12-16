@@ -167,6 +167,15 @@ await check('yazınca kayıtlı yerler süzülür', async () => {
   assert.equal(await page.locator('#to-suggestions .suggestion >> text=Okul').count(), 0);
 });
 
+await check('Nereye dolu olsa da dokununca tüm kayıtlı yerler çıkar', async () => {
+  const { page } = await newPage();
+  await addPlace(page, 'Okul', 'Cumhuriyet', 'Cumhuriyet Lisesi');
+  await page.fill('#to', 'Kaleiçi');
+  await page.click('#from');
+  await page.click('#to');
+  assert.equal(await page.locator('#to-suggestions .suggestion >> text=Okul').count(), 1);
+});
+
 await check('⇅ düğmesi Nereden ile Nereye\'yi değiştirir', async () => {
   const { page } = await newPage();
   await page.fill('#from', 'Lara');

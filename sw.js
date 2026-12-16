@@ -1,5 +1,5 @@
 // Uygulamanın kendi dosyalarını önbelleğe alır; Google istekleri her zaman ağdan gider.
-const CACHE = 'antalya-ulasim-v2';
+const CACHE = 'antalya-ulasim-v3';
 const FILES = ['./', './index.html', './css/style.css', './js/app.js', './js/format.js', './js/google.js',
   './js/places.js', './js/links.js', './js/geo.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
@@ -18,7 +18,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'no-cache' }) // GitHub'ın 10 dk'lık önbelleğini atla
       .then((res) => {
         if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
         return res;
