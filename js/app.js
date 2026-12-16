@@ -1,4 +1,4 @@
-import { toRoutes, alightText, mergeRoutes } from './format.js';
+import { toRoutes, alightText, mergeRoutes, walkNote } from './format.js';
 import { currentPosition } from './geo.js';
 import { fetchRoutes, autocomplete, FriendlyError } from './google.js';
 import { loadPlaces, savePlace, removePlace } from './places.js';
@@ -174,6 +174,9 @@ function renderResult(routes, link, errorMessage) {
   const [best, ...others] = routes;
   $('maps-link').href = link;
   $('summary').textContent = best ? summaryText(best) : '';
+  const note = best ? walkNote(best) : null;
+  $('walk-note').textContent = note?.text ?? '';
+  $('walk-note').classList.toggle('heavy', !!note?.heavy);
   $('message').textContent = errorMessage
     ?? (best ? '' : 'Bu yolculuk için rota bulunamadı. Google Haritalar\'da deneyebilirsin.');
   $('best').replaceChildren(...(best ? best.steps.map(stepItem) : []));
@@ -184,7 +187,8 @@ function renderResult(routes, link, errorMessage) {
     const detail = el('ol', { class: 'steps alt-steps', hidden: '' }, r.steps.map(stepItem));
     return el('div', {},
       el('button', { class: 'alt-route', onclick: () => { detail.hidden = !detail.hidden; } },
-        el('strong', {}, summaryText(r)), ` · ${lines}`),
+        el('strong', {}, summaryText(r)), ` · ${lines}`,
+        walkNote(r) ? el('div', { class: `walk-note${walkNote(r).heavy ? ' heavy' : ''}` }, walkNote(r).text) : null),
       detail);
   });
   $('alternatives').replaceChildren(...(alts.length ? [el('h3', { class: 'alt-title' }, 'Diğer seçenekler'), ...alts] : []));

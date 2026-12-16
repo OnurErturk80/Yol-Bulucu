@@ -66,3 +66,7 @@ button { font: inherit; cursor: pointer; }
 .hint { color: var(--green); font-weight: 600; }
 .swap { display: block; margin: -.6rem 0 .2rem auto; background: none; border: 0; color: var(--green); font-weight: 600; min-height: 40px; padding: 0 .2rem; }
 .suggestion.saved { background: #f2f8f5; font-weight: 600; }
+.walk-note { margin: -.5rem 0 1rem; color: var(--muted); font-weight: 600; }
+.walk-note:empty { display: none; }
+.walk-note.heavy { background: #fff6d6; color: #7a5300; border-radius: 10px; padding: .5rem .75rem; }
+.alt-route .walk-note { margin: .4rem 0 0; font-size: .9rem; }

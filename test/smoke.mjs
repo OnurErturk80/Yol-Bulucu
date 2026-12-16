@@ -53,6 +53,7 @@ await check('adres seç, tarif al, adımlar görünsün', async () => {
   assert.match(await page.locator('#best .ride').first().innerText(), /KC06/);
   assert.match(await page.locator('#best .ride').first().innerText(), /8 durak sonra/);
   assert.match(await page.locator('#summary').innerText(), /30 dk/);
+  assert.match(await page.locator('#walk-note').innerText(), /Toplam 8 dk yürüyüş/);
   assert.deepEqual(page.requests[0].destination, { placeId: 'OKUL' });
   assert.ok(page.requests[0].origin.location, 'konumdan başlamalı');
   assert.ok(await page.locator('#maps-link').isVisible());
@@ -183,6 +184,7 @@ await check('tramvaylı rota diğer seçeneklerde görünür', async () => {
   await page.waitForSelector('#result:not([hidden]) .step');
   const alts = await page.locator('.alt-route').allInnerTexts();
   assert.ok(alts.some((t) => t.includes('🚋') && t.includes('T1')), alts.join(' | '));
+  assert.ok(alts.every((t) => /yürü/.test(t)), 'her seçenekte yürüyüş bilgisi olmalı: ' + alts.join(' | '));
 });
 
 await check('Nereye dolu olsa da dokununca tüm kayıtlı yerler çıkar', async () => {

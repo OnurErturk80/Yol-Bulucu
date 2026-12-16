@@ -107,3 +107,24 @@ export function mergeRoutes(normal, rail) {
   const extra = rail.find(hasRail);
   return extra ? [...normal, extra] : normal;
 }
+
+export const HEAVY_WALK_MINUTES = 10;
+
+function distanceText(meters) {
+  if (meters < 1000) return `${Math.round(meters / 10) * 10} m`;
+  return `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
+}
+
+/** Rotadaki toplam yürüyüş; 10 dk ve üstü "çok yürürsün" uyarısı. Yürüyüş yoksa null. */
+export function walkNote(route) {
+  const walks = route.steps.filter((s) => s.type === 'walk');
+  if (!walks.length) return null;
+  const minutes = walks.reduce((sum, w) => sum + w.minutes, 0);
+  const meters = walks.reduce((sum, w) => sum + (w.meters ?? 0), 0);
+  const heavy = minutes >= HEAVY_WALK_MINUTES;
+  const dist = meters ? ` (${distanceText(meters)})` : '';
+  const text = heavy
+    ? `⚠️ Çok yürürsün: toplam ${minutes} dk${dist}`
+    : `🚶 Toplam ${minutes} dk yürüyüş${dist}`;
+  return { minutes, heavy, text };
+}

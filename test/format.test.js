@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { toRoutes, parseDuration, alightText, mergeRoutes } from '../js/format.js';
+import { toRoutes, parseDuration, alightText, mergeRoutes, walkNote } from '../js/format.js';
 
 const fixture = () => JSON.parse(readFileSync(new URL('./fixtures/route-two-buses.json', import.meta.url)));
 
@@ -119,4 +119,25 @@ test('raylı yanıtta tramvay yoksa (sadece otobüs) eklenmez', () => {
 test('normal rota yoksa tramvaylı rota en iyi rota olur', () => {
   const out = mergeRoutes([], [route(40, ride('T1', 'Tramvay'))]);
   assert.equal(out[0].steps[0].line, 'T1');
+});
+
+const walk = (minutes, meters) => ({ type: 'walk', minutes, meters, to: 'x' });
+
+test('yürüyüş notu tüm yürüme adımlarını toplar', () => {
+  const r = route(30, walk(4, 300), ride('KC06', 'Otobüs'), walk(2, 150));
+  assert.deepEqual(walkNote(r), { minutes: 6, heavy: false, text: '🚶 Toplam 6 dk yürüyüş (450 m)' });
+});
+
+test('10 dk ve üstü yürüyüşte uyarı verir, km Türkçe yazılır', () => {
+  const r = route(40, walk(12, 1000), ride('T1', 'Tramvay'), walk(6, 420));
+  assert.deepEqual(walkNote(r), { minutes: 18, heavy: true, text: '⚠️ Çok yürürsün: toplam 18 dk (1,4 km)' });
+});
+
+test('hiç yürüyüş yoksa not boş', () => {
+  assert.equal(walkNote(route(20, ride('KC06', 'Otobüs'))), null);
+});
+
+test('fixture: ilk rota 8 dk yürüyüş', () => {
+  const [r] = toRoutes(fixture());
+  assert.equal(walkNote(r).text, '🚶 Toplam 8 dk yürüyüş (450 m)');
 });
