@@ -136,6 +136,50 @@ await check('uygulama telefona kurulabilir (manifest + service worker)', async (
   assert.ok(sw);
 });
 
+async function addPlace(page, label, search, pick) {
+  await page.click('#open-places');
+  await page.fill('#place-label', label);
+  await page.fill('#place-address', search);
+  await page.click(`#place-form .suggestion >> text=${pick}`);
+  await page.click('#place-save');
+  await page.click('#places-back');
+}
+
+await check('kayıtlı yer "Nereden" kutusunda seçilebilir', async () => {
+  const { page } = await newPage({ geo: false });
+  await addPlace(page, 'Okul', 'Cumhuriyet', 'Cumhuriyet Lisesi');
+  await page.click('#from');
+  await page.click('#from-suggestions .suggestion >> text=Okul');
+  assert.equal(await page.inputValue('#from'), 'Okul');
+  await page.fill('#to', 'Kaleiçi');
+  await page.click('#go');
+  await page.waitForSelector('#result:not([hidden]) .step');
+  assert.deepEqual(page.requests[0].origin, { placeId: 'OKUL' });
+});
+
+await check('yazınca kayıtlı yerler süzülür', async () => {
+  const { page } = await newPage();
+  await addPlace(page, 'Okul', 'Cumhuriyet', 'Cumhuriyet Lisesi');
+  await page.fill('#to', 'Ok');
+  const items = await page.locator('#to-suggestions .suggestion').allInnerTexts();
+  assert.ok(items.some((t) => t.includes('Okul')));
+  await page.fill('#to', 'Zz');
+  assert.equal(await page.locator('#to-suggestions .suggestion >> text=Okul').count(), 0);
+});
+
+await check('⇅ düğmesi Nereden ile Nereye\'yi değiştirir', async () => {
+  const { page } = await newPage();
+  await page.fill('#from', 'Lara');
+  await page.fill('#to', 'Kaleiçi');
+  await page.click('#swap');
+  assert.equal(await page.inputValue('#from'), 'Kaleiçi');
+  assert.equal(await page.inputValue('#to'), 'Lara');
+  await page.click('#go');
+  await page.waitForSelector('#result:not([hidden]) .step');
+  assert.deepEqual(page.requests[0].origin, { address: 'Kaleiçi, Antalya' });
+  assert.deepEqual(page.requests[0].destination, { address: 'Lara, Antalya' });
+});
+
 await browser.close();
 server.kill();
 console.log(failed ? 'SMOKE FAIL' : 'SMOKE PASS');

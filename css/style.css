@@ -64,3 +64,5 @@ button { font: inherit; cursor: pointer; }
 #settings summary { font-weight: 600; min-height: 32px; cursor: pointer; }
 #settings .field { margin-top: .8rem; }
 .hint { color: var(--green); font-weight: 600; }
+.swap { display: block; margin: -.6rem 0 .2rem auto; background: none; border: 0; color: var(--green); font-weight: 600; min-height: 40px; padding: 0 .2rem; }
+.suggestion.saved { background: #f2f8f5; font-weight: 600; }

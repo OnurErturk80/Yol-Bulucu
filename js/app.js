@@ -33,14 +33,46 @@ function show(screen) {
 }
 
 // ---------- Adres önerileri ----------
-function attachAutocomplete(input, list, key) {
+function savedMatches(query) {
+  const q = query.trim().toLocaleLowerCase('tr');
+  return loadPlaces().filter((p) => !q
+    || p.label.toLocaleLowerCase('tr').includes(q)
+    || p.address.toLocaleLowerCase('tr').includes(q));
+}
+
+function attachAutocomplete(input, list, key, { saved = false } = {}) {
   let timer = null;
   let seq = 0;
+
+  const pick = (text, value) => {
+    seq++; // seçimden sonra gelen eski öneriler listeyi tekrar açmasın
+    input.value = text;
+    choice[key] = value;
+    list.replaceChildren();
+  };
+
+  const render = (googleItems = []) => {
+    const mine = saved ? savedMatches(input.value) : [];
+    list.replaceChildren(
+      ...mine.map((p) => el('li', {
+        class: 'suggestion saved',
+        onclick: () => pick(p.label, { placeId: p.placeId ?? undefined, address: p.address }),
+      }, `⭐ ${p.label}`, el('small', {}, p.address))),
+      ...googleItems.map((it) => el('li', {
+        class: 'suggestion',
+        onclick: () => pick(it.text, { placeId: it.placeId, address: it.secondary ? `${it.text}, ${it.secondary}` : it.text }),
+      }, it.text, it.secondary ? el('small', {}, it.secondary) : null)),
+    );
+  };
+
+  if (saved) input.addEventListener('focus', () => render());
+
   input.addEventListener('input', () => {
     choice[key] = input.value.trim() ? { address: input.value.trim() } : null;
     clearTimeout(timer);
     const value = input.value;
     const mine = ++seq; // her tuşta yeni sıra: eski yanıtlar yok sayılır
+    render(); // kayıtlı yerler hemen görünsün
     timer = setTimeout(async () => {
       let items = [];
       try {
@@ -51,18 +83,10 @@ function attachAutocomplete(input, list, key) {
         }
       }
       if (mine !== seq) return; // daha yeni bir arama başladı
-      list.replaceChildren(...items.map((it) => el('li', {
-        class: 'suggestion',
-        onclick: () => {
-          seq++; // seçimden sonra gelen eski öneriler listeyi tekrar açmasın
-          input.value = it.text;
-          choice[key] = { placeId: it.placeId, address: it.secondary ? `${it.text}, ${it.secondary}` : it.text };
-          list.replaceChildren();
-        },
-      }, it.text, it.secondary ? el('small', {}, it.secondary) : null)));
+      render(items);
     }, 300);
   });
-  input.addEventListener('blur', () => setTimeout(() => list.replaceChildren(), 200));
+  input.addEventListener('blur', () => setTimeout(() => list.replaceChildren(), 250));
 }
 
 // ---------- Saat ----------
@@ -176,8 +200,12 @@ function renderSaved() {
 }
 
 function setup() {
-  attachAutocomplete($('from'), $('from-suggestions'), 'from');
-  attachAutocomplete($('to'), $('to-suggestions'), 'to');
+  attachAutocomplete($('from'), $('from-suggestions'), 'from', { saved: true });
+  attachAutocomplete($('to'), $('to-suggestions'), 'to', { saved: true });
+  $('swap').addEventListener('click', () => {
+    [$('from').value, $('to').value] = [$('to').value, $('from').value];
+    [choice.from, choice.to] = [choice.to, choice.from];
+  });
   attachAutocomplete($('place-address'), $('place-suggestions'), 'place');
   $('go').addEventListener('click', search);
   $('back').addEventListener('click', () => show('home'));
