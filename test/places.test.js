@@ -33,3 +33,9 @@ test('yer silinir', () => {
   removePlace(a.id, st);
   assert.deepEqual(loadPlaces(st).map((p) => p.label), ['Okul']);
 });
+
+test('koordinatlı yer kaydedilir', () => {
+  const st = fakeStorage();
+  savePlace({ label: 'Durak', address: '36.88, 30.7', placeId: null, latLng: { latitude: 36.88, longitude: 30.7 } }, st);
+  assert.deepEqual(loadPlaces(st)[0].latLng, { latitude: 36.88, longitude: 30.7 });
+});

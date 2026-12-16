@@ -2,7 +2,7 @@ import { toRoutes, alightText, mergeRoutes, walkNote } from './format.js';
 import { currentPosition } from './geo.js';
 import { fetchRoutes, autocomplete, FriendlyError } from './google.js';
 import { loadPlaces, savePlace, removePlace } from './places.js';
-import { mapsUrl, pointUrl } from './links.js';
+import { mapsUrl, pointUrl, parseLatLng } from './links.js';
 
 const $ = (id) => document.getElementById(id);
 let apiKey = null;
@@ -40,6 +40,8 @@ function savedMatches(query) {
     || p.address.toLocaleLowerCase('tr').includes(q));
 }
 
+const placeChoice = (p) => ({ placeId: p.placeId ?? undefined, latLng: p.latLng ?? undefined, address: p.address });
+
 function attachAutocomplete(input, list, key, { saved = false } = {}) {
   let timer = null;
   let seq = 0;
@@ -56,7 +58,7 @@ function attachAutocomplete(input, list, key, { saved = false } = {}) {
     list.replaceChildren(
       ...mine.map((p) => el('li', {
         class: 'suggestion saved',
-        onclick: () => pick(p.label, { placeId: p.placeId ?? undefined, address: p.address }),
+        onclick: () => pick(p.label, placeChoice(p)),
       }, `⭐ ${p.label}`, el('small', {}, p.address))),
       ...googleItems.map((it) => el('li', {
         class: 'suggestion',
@@ -69,11 +71,13 @@ function attachAutocomplete(input, list, key, { saved = false } = {}) {
   if (saved) input.addEventListener('focus', () => { render([], ''); input.select(); });
 
   input.addEventListener('input', () => {
-    choice[key] = input.value.trim() ? { address: input.value.trim() } : null;
-    clearTimeout(timer);
     const value = input.value;
+    const latLng = parseLatLng(value); // yapıştırılan koordinat ya da Haritalar bağlantısı
+    choice[key] = latLng ? { latLng, address: value.trim() } : value.trim() ? { address: value.trim() } : null;
+    clearTimeout(timer);
     const mine = ++seq; // her tuşta yeni sıra: eski yanıtlar yok sayılır
     render(); // kayıtlı yerler hemen görünsün
+    if (latLng) return; // koordinat için öneri aramaya gerek yok
     timer = setTimeout(async () => {
       let items = [];
       try {
@@ -202,7 +206,7 @@ function renderSaved() {
     class: 'saved-place',
     onclick: () => {
       $('to').value = p.label;
-      choice.to = { placeId: p.placeId ?? undefined, address: p.address };
+      choice.to = placeChoice(p);
       search();
     },
   }, p.label)));
@@ -224,12 +228,25 @@ function setup() {
   $('back').addEventListener('click', () => show('home'));
   $('open-places').addEventListener('click', () => show('places'));
   $('places-back').addEventListener('click', () => { renderSaved(); show('home'); });
+  $('place-here').addEventListener('click', async () => {
+    const status = $('place-here-status');
+    status.textContent = 'Konum alınıyor…';
+    try {
+      const latLng = await currentPosition();
+      const text = `${latLng.latitude.toFixed(5)}, ${latLng.longitude.toFixed(5)}`;
+      $('place-address').value = text;
+      choice.place = { latLng, address: text };
+      status.textContent = 'Bulunduğun nokta alındı ✓';
+    } catch {
+      status.textContent = 'Konumunu alamadım. Konum iznini kontrol et.';
+    }
+  });
   $('place-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const label = $('place-label').value.trim();
     const place = choice.place ?? ($('place-address').value.trim() ? { address: $('place-address').value.trim() } : null);
     if (!label || !place) return;
-    savePlace({ label, address: place.address, placeId: place.placeId ?? null });
+    savePlace({ label, address: place.address, placeId: place.placeId ?? null, latLng: place.latLng ?? null });
     $('place-form').reset();
     choice.place = null;
     renderSaved();

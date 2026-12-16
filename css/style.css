@@ -70,3 +70,5 @@ button { font: inherit; cursor: pointer; }
 .walk-note:empty { display: none; }
 .walk-note.heavy { background: #fff6d6; color: #7a5300; border-radius: 10px; padding: .5rem .75rem; }
 .alt-route .walk-note { margin: .4rem 0 0; font-size: .9rem; }
+.tip { color: var(--muted); font-size: .85rem; margin: .25rem 0 1rem; }
+.hint:empty { display: none; }

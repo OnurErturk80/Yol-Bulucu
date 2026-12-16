@@ -15,7 +15,10 @@ function write(list, storage) {
 }
 
 export function savePlace(place, storage = globalThis.localStorage) {
-  const saved = { id: crypto.randomUUID(), label: place.label, address: place.address, placeId: place.placeId ?? null };
+  const saved = {
+    id: crypto.randomUUID(), label: place.label, address: place.address,
+    placeId: place.placeId ?? null, latLng: place.latLng ?? null,
+  };
   write([...loadPlaces(storage), saved], storage);
   return saved;
 }

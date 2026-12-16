@@ -196,6 +196,31 @@ await check('Nereye dolu olsa da dokununca tüm kayıtlı yerler çıkar', async
   assert.equal(await page.locator('#to-suggestions .suggestion >> text=Okul').count(), 1);
 });
 
+await check('koordinat yapıştırılarak yer kaydedilir ve rota o noktaya çıkar', async () => {
+  const { page } = await newPage();
+  await page.click('#open-places');
+  await page.fill('#place-label', 'Okul (tramvay)');
+  await page.fill('#place-address', '36.8841, 30.7056');
+  await page.click('#place-save');
+  await page.click('#places-back');
+  await page.click('.saved-place >> text=Okul (tramvay)');
+  await page.waitForSelector('#result:not([hidden]) .step');
+  assert.deepEqual(page.requests[0].destination, { location: { latLng: { latitude: 36.8841, longitude: 30.7056 } } });
+});
+
+await check('"Şu an buradayım" ile bulunulan nokta kaydedilir', async () => {
+  const { page } = await newPage();
+  await page.click('#open-places');
+  await page.fill('#place-label', 'Durak');
+  await page.click('#place-here');
+  await page.waitForFunction(() => document.querySelector('#place-address').value.includes('36.88'));
+  await page.click('#place-save');
+  await page.click('#places-back');
+  await page.click('.saved-place >> text=Durak');
+  await page.waitForSelector('#result:not([hidden]) .step');
+  assert.deepEqual(page.requests[0].destination, { location: { latLng: { latitude: 36.88, longitude: 30.7 } } });
+});
+
 await check('⇅ düğmesi Nereden ile Nereye\'yi değiştirir', async () => {
   const { page } = await newPage();
   await page.fill('#from', 'Lara');
